@@ -37,6 +37,7 @@ theme:
     - navigation.top
     - toc.integrate
     - content.tooltips
+    - content.code.copy
   icon:
     repo: fontawesome/brands/github
     annotation: material/plus-circle-outline
@@ -65,6 +66,8 @@ extra_javascript:
 
 markdown_extensions:
   - abbr
+  - admonition
+  - pymdownx.details
   - md_in_html
   - attr_list
   - toc:
@@ -84,6 +87,9 @@ markdown_extensions:
   - pymdownx.snippets
   - pymdownx.superfences:
       custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
         - name: math
           class: arithmatex
           arithmatex: !!python/object/apply:pymdownx.arithmatex.arithmatex_fenced_format {which: generic}
