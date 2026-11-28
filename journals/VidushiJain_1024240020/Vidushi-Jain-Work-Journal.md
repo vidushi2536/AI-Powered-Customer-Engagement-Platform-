@@ -1,4 +1,4 @@
-**# Vidushi Jain — Estate Desk work journal #**
+# Vidushi Jain — Estate Desk work journal
 
 **Student:** Vidushi Jain
 
@@ -22,7 +22,7 @@ production, and writing and executing the test plan.
 
 ## Chronological record
 
-### Phase 1 — System design and campaign pipeline 
+### Phase 1 — System design and campaign pipeline
 
 - Designed and created the first versions of the use case diagram, activity
   diagram, ER diagram and IR diagram for the platform.
@@ -39,7 +39,7 @@ production, and writing and executing the test plan.
 - Helped wire up the WhatsApp integration for the campaign pipeline.
 - Uploaded the project proposal (prototype stage) and updated this journal.
 
-### Phase 2 — Updating the design to match the final code 
+### Phase 2 — Updating the design to match the final code
 
 The code changed a lot in the 15 November release (Google sign-in, one private
 workspace per broker, per-workspace OpenClaw agents, WhatsApp linking by QR and
@@ -60,8 +60,7 @@ the older "paste an enquiry and approve a draft reply" design, so I:
 - Updated the activity and ER diagrams, and added a class diagram.
 - Uploaded all updated diagrams to `docs/Diagrams`.
 
-
-### Phase 3— Deployment 
+### Phase 3 — Deployment
 
 **Choosing where to host.** I compared Vercel, Render, Cloudflare and Oracle
 Cloud. The website is a single Cloudflare Worker that uses Cloudflare's D1
@@ -123,7 +122,7 @@ so the gateway currently runs on a laptop.
   and accepts a demo code. I documented the risk and the fix; the team decided
   to leave it for now.
 
-### Phase 5 — Test execution and final fixes (28 November)
+### Phase 4 — Test execution and final fixes
 
 - Ran all 20 test cases. The server-side checks ran on a local copy of the
   live build with a test database and a real browser. The WhatsApp and Google
@@ -158,4 +157,3 @@ agent answers only from verified listings, respects STOP/START, and refuses
 prompt-injection attempts. The dashboard shows each buyer's messages,
 requirements, next steps and viewings as they happen. The design diagrams
 match the final code, and all 20 test cases pass.
-
