@@ -1,4 +1,4 @@
-**# Vidushi Jain — Estate Desk work journal#**
+**# Vidushi Jain — Estate Desk work journal #**
 
 **Student:** Vidushi Jain
 
