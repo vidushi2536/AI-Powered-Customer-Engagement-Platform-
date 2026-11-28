@@ -1,4 +1,27 @@
-# Estate Desk — AI-Powered Customer Engagement Platform
+<p align="center">
+  <img src="assets/tiet-logo.svg" alt="TIET" height="64">
+</p>
+
+<h1 align="center">Estate Desk</h1>
+
+<p align="center">
+  <b>An AI property assistant on WhatsApp, with a live lead dashboard for real-estate brokers.</b><br>
+  UCS503: Software Engineering (Project) · TIET Patiala · 2026–27 Odd
+</p>
+
+<p align="center">
+  <a href="https://estate-desk.estatedesk.workers.dev"><b>🚀 Live site</b></a> ·
+  <a href="https://vidushi2536.github.io/AI-Powered-Customer-Engagement-Platform-/"><b>📘 Project page</b></a> ·
+  <a href="#deploy"><b>⚙️ Deploy guide</b></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1-F38020?logo=cloudflare&logoColor=white" alt="Cloudflare Workers + D1">
+  <img src="https://img.shields.io/badge/Channel-WhatsApp-25D366?logo=whatsapp&logoColor=white" alt="WhatsApp">
+  <img src="https://img.shields.io/badge/Web-React%20%2F%20Vinext-61DAFB?logo=react&logoColor=black" alt="React / Vinext">
+  <img src="https://img.shields.io/badge/AI%20agent-OpenClaw-6E56CF" alt="OpenClaw">
+  <img src="https://img.shields.io/badge/System%20tests-20%2F20%20passing-2EA44F" alt="20/20 tests passing">
+</p>
 
 Estate Desk is a WhatsApp-first real-estate lead and meeting assistant for
 Gurugram. Buyers chat with a narrowly scoped OpenClaw AI agent on WhatsApp. Each
@@ -6,11 +29,7 @@ property broker uses the website to see live conversation summaries, buyer
 requirements, matched properties, meeting readiness and market trends. There is
 no buyer chat on the website.
 
-**Live site:** <https://estate-desk.estatedesk.workers.dev>
-
-Authors: **Aman Kapoor and Vidushi Jain**
-
-Course: **UCS503 — Software Engineering Project, TIET Patiala (2026–27 Odd)**
+**Team:** Aman Kapoor (1024240140) · Vidushi Jain (1024240020)
 
 ## Features
 
