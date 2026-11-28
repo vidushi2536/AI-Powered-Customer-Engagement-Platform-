@@ -1,51 +1,67 @@
 # Estate Desk — AI-Powered Customer Engagement Platform
 
 Estate Desk is a WhatsApp-first real-estate lead and meeting assistant for
-Gurugram. Buyers talk to a narrowly scoped OpenClaw agent through WhatsApp. The
-website gives the property manager live summaries, buyer requirements, matched
-properties, meeting readiness and market trends. There is no buyer chat on the
-website.
+Gurugram. Buyers chat with a narrowly scoped OpenClaw AI agent on WhatsApp. Each
+property broker uses the website to see live conversation summaries, buyer
+requirements, matched properties, meeting readiness and market trends. There is
+no buyer chat on the website.
+
+**Live site:** <https://estate-desk.estatedesk.workers.dev>
 
 Authors: **Aman Kapoor and Vidushi Jain**
 
 Course: **UCS503 — Software Engineering Project, TIET Patiala (2026–27 Odd)**
 
-## Current application
+## Features
 
-- Google OAuth sign-in with a separate private workspace for each user.
-- Guided onboarding for a CRM contact CSV and a property-listing CSV.
-- Multi-contact workspaces with consent states: `inbound-only`, `opted-in` and
-  `opted-out`.
-- A 3,909-row historical Gurgaon dataset, a normalized 120-property sample
-  catalog, and downloadable CSV templates.
-- Live Overview, Meetings and Trends dashboards updated through server-sent
-  events while WhatsApp conversations continue.
-- Meeting-ready buyer cards containing contact details, requirements, matched
-  properties and the latest useful conversation facts.
-- Downloadable CSV exports combining agent analysis and permitted chat data.
-- Signed and deduplicated WhatsApp event ingestion backed by Cloudflare D1.
-- A separate OpenClaw real-estate personality, peer routing and an independent
-  input/output policy that rejects unrelated or suspicious requests.
-- STOP/START handling, contact authorization checks, message limits and human
-  confirmation of prices, availability and physical meetings.
-- Per-workspace OpenClaw agents and WhatsApp accounts with isolated CRM,
-  listing, conversation and meeting context.
-- Adding a client immediately refreshes that workspace's OpenClaw allowlist;
-  contacts remain inbound-only until they message first or explicitly opt in.
-- The Overview control can disable one workspace agent at the channel level,
-  stopping OpenClaw from receiving or sending its WhatsApp messages until the
-  agent is enabled again.
-- Client records can be disabled without losing history, or permanently deleted
-  with their stored conversation history; both actions refresh the allowlist.
-- Model inheritance: Estate Desk agents always use the OpenClaw gateway's
-  current default model instead of storing their own provider override.
+- **Sign-in and isolation.** Google sign-in gives each broker a private
+  workspace. Each workspace has its own OpenClaw agent, WhatsApp account, CRM,
+  listings and conversations.
+- **Onboarding.** Brokers upload a CRM contact CSV and either upload listings or
+  use the built-in sample catalogue, then link WhatsApp by scanning a QR code.
+- **Consent.** Contacts are `inbound-only`, `opted-in` or `opted-out`. Imported
+  numbers are never cold-messaged; STOP opts a buyer out and START resumes.
+- **Grounded AI agent.** The agent discusses only verified catalogue listings.
+  A safety filter replaces any reply that names a non-existent listing or a
+  wrong price, and prompt-injection attempts are refused.
+- **Live dashboards.** The Today, Clients, Properties and Meetings pages update
+  as WhatsApp conversations happen, with buyer requirements, next steps,
+  matched properties and meeting status.
+- **Meetings.** Brokers propose, confirm, complete or reschedule viewings; the
+  agent always treats a viewing as proposed until a human confirms it.
+- **Data.** A 3,909-row historical Gurgaon dataset, a 120-property sample
+  catalogue, CSV templates and a CSV export of agent analysis and chat history.
+
+All included listings are historical sample data, not live offers. A human must
+verify price, ownership, availability, legal facts, consent and meeting details
+before acting.
+
+## How it fits together
+
+```text
+Buyer (WhatsApp) ──► OpenClaw gateway + Estate Desk agent ──► signed events ──► Website (Cloudflare Worker + D1)
+                          ▲                                                       │
+                          └──── bridge (port 18791) ◄── Cloudflare Tunnel ◄───────┘
+                                (provisioning, QR login, CRM/listing sync)
+```
+
+- **Website:** a Vinext (Next.js-compatible) app that runs as a Cloudflare Worker
+  with a Cloudflare D1 database. It holds sign-in, workspaces, the CRM,
+  listings, conversations and dashboards.
+- **OpenClaw gateway:** runs in Docker on an always-on machine. It owns the
+  WhatsApp sessions and the AI agents. A sync hook sends every message to the
+  website, and a guard plugin checks every reply before it is sent.
+- **Bridge** (`openclaw/runtime/server.mjs`): lets the website create agents,
+  show the WhatsApp QR code and push each workspace's CRM, listings and
+  meetings to its agent.
 
 ## Repository layout
 
 ```text
-code/estate-desk/       Vinext/React app, APIs, D1 schema, tests and sample data
-openclaw/               Secret-free workspace, policy, hooks and WhatsApp runtime
-docs/                   MkDocs documentation and project diagrams
+code/estate-desk/       Website: Vinext/React app, APIs, D1 schema, tests, sample data
+openclaw/               Agent workspace, guard plugin, sync hook and bridge runtime
+docker-compose.yml      OpenClaw gateway container (reads settings from .env)
+docs/                   MkDocs documentation, diagrams and test cases
 journals/               Individual contribution journals
 project-proposal/       LaTeX project proposal
 project-report-*/       Prototype and final report workspaces
@@ -57,50 +73,119 @@ Node.js 22.13 or newer is required.
 
 ```powershell
 cd code/estate-desk
-Copy-Item .env.example .dev.vars
+Copy-Item .env.example .dev.vars      # then fill in the values
 npm ci
-npx wrangler d1 execute site-creator-d1 --local --config wrangler.local.json --file drizzle/0000_early_sugar_man.sql
-npx wrangler d1 execute site-creator-d1 --local --config wrangler.local.json --file drizzle/0001_whatsapp_sync.sql
-npx wrangler d1 execute site-creator-d1 --local --config wrangler.local.json --file drizzle/0002_long_cannonball.sql
-npx wrangler d1 execute site-creator-d1 --local --config wrangler.local.json --file drizzle/0003_google_oauth.sql
-npx wrangler d1 execute site-creator-d1 --local --config wrangler.local.json --file drizzle/0004_cloud_whatsapp.sql
-npx wrangler d1 execute site-creator-d1 --local --config wrangler.local.json --file drizzle/0005_workspace_isolation.sql
-npx wrangler d1 execute site-creator-d1 --local --config wrangler.local.json --file drizzle/0006_openclaw_runtime.sql
+Get-ChildItem drizzle\*.sql | Sort-Object Name | ForEach-Object { npx wrangler d1 execute site-creator-d1 --local --config wrangler.local.json --file $_.FullName }
 npm run dev
 ```
 
-Open [http://localhost:3000/](http://localhost:3000/). Sign up with the phone
-number that owns the linked WhatsApp workspace, then upload the CRM and listing
-files. See [`code/estate-desk/OPENCLAW-SETUP.md`](code/estate-desk/OPENCLAW-SETUP.md)
-for the local OpenClaw bridge.
+Open <http://localhost:3000/> and continue with Google. For a local Google
+sign-in, register `http://localhost:3000/api/auth/google/callback` as a
+redirect URI on your OAuth client.
 
-## Common local fixes
+## Deploy
 
-### “WhatsApp is still closing the previous connection”
+The website and the WhatsApp gateway are deployed separately.
 
-This should take only 10–30 seconds. If it lasts more than one minute, check
-that the long-running bridge is listening on port `18791`. The website and
-Docker gateway can both be healthy while this separate process is stopped.
+### 1. Website on Cloudflare Workers (free plan)
 
 ```powershell
-cd openclaw\runtime
-node server.mjs
+cd code/estate-desk
+npm ci
+npx wrangler login
+npx wrangler d1 create estate-desk-db
 ```
 
-Then refresh onboarding, select **Connect WhatsApp** once and scan the new QR.
-If WhatsApp reports a terminal conflict, clear only that workspace account's
-dead session and request a new QR; do not delete its CRM or property data.
+Put the printed `database_id` and `estate-desk-db` into the D1 settings in
+`vite.config.ts`, then create the tables, build and deploy:
 
-### OpenRouter billing error while OpenAI OAuth is active
+```powershell
+Get-ChildItem drizzle\*.sql | Sort-Object Name | ForEach-Object { npx wrangler d1 execute estate-desk-db --remote --file $_.FullName }
+npm run build
+npx wrangler deploy --config dist/server/wrangler.json --name estate-desk
+```
 
-Check `openclaw models status --json` and `openclaw agents list --json`. The
-gateway default and every Estate Desk agent should resolve to the same model.
-A per-agent value such as `openrouter/~openai/gpt-luna-latest` bypasses OpenAI
-OAuth and uses OpenRouter credits instead. Remove the agent's `model` field so
-it inherits `agents.defaults.model.primary`. New Estate Desk agents are created
-without `--model`, so later default-model changes apply automatically.
+Add the secrets. Each command asks for the value:
 
-## Validate
+| Secret | Value |
+| --- | --- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From your Google Cloud OAuth client (Web application) |
+| `GOOGLE_REDIRECT_URI` | `https://<your-site>/api/auth/google/callback` |
+| `WHATSAPP_SYNC_SECRET` | A long random string |
+| `ESTATE_DESK_RUNTIME_SECRET` | Another long random string, shared with the bridge |
+| `ESTATE_DESK_RUNTIME_URL` | The HTTPS address of the bridge (see step 2) |
+
+```powershell
+npx wrangler secret put GOOGLE_CLIENT_ID --name estate-desk
+```
+
+In Google Cloud, add the site as an authorised JavaScript origin and the
+callback URL as an authorised redirect URI. While the OAuth app is in *Testing*,
+add each user under **Test users**.
+
+To make a random secret: `node -e "console.log(crypto.randomUUID()+crypto.randomUUID())"`.
+
+### 2. WhatsApp gateway (Docker, always-on machine)
+
+The gateway keeps a logged-in WhatsApp session, so it needs a machine that stays
+on. Free hosts that sleep or wipe their disk will log WhatsApp out. Use a laptop
+for demos, or a VM for continuous use.
+
+1. Install Docker (on Windows: Docker Desktop with WSL 2).
+2. Copy `.env.example` to `.env` in the repository root and fill it in:
+
+   ```dotenv
+   ESTATE_DESK_APP_URL=https://<your-site>
+   ESTATE_DESK_SYNC_URL=https://<your-site>/api/whatsapp/events
+   ESTATE_DESK_SYNC_SECRET=<same as WHATSAPP_SYNC_SECRET>
+   ESTATE_DESK_RUNTIME_SECRET=<same as the Worker secret>
+   OPENCLAW_OWNER_PHONE=+91XXXXXXXXXX
+   ```
+
+3. Start the gateway and sign the AI model in (ChatGPT device-code login):
+
+   ```powershell
+   if (!(Test-Path openclaw\runtime\account-secrets.json)) { '{}' | Set-Content openclaw\runtime\account-secrets.json }
+   docker compose up -d
+   docker compose exec -it estate-desk-gateway openclaw models auth login --provider openai --method device-code
+   ```
+
+4. Make sure incoming WhatsApp messages reach the sync hook. OpenClaw blocks
+   them by default, so `openclaw/runtime/openclaw.template.json` must contain
+   `"pluginHooks": { "messageReceived": true }` under `channels.whatsapp`. To
+   apply it to a running gateway:
+
+   ```powershell
+   docker compose exec estate-desk-gateway openclaw config set channels.whatsapp.pluginHooks.messageReceived true --strict-json
+   ```
+
+5. Start the bridge and keep it running:
+
+   ```powershell
+   cd openclaw/runtime
+   node server.mjs
+   ```
+
+6. Give the bridge an HTTPS address with a Cloudflare Tunnel, then save it as
+   `ESTATE_DESK_RUNTIME_URL`:
+
+   ```powershell
+   cloudflared tunnel --url http://127.0.0.1:18791
+   npx wrangler secret put ESTATE_DESK_RUNTIME_URL --name estate-desk
+   ```
+
+   A quick tunnel gets a new address every time it starts, so update the
+   secret after each restart. For a permanent address, use a named tunnel on
+   your own domain.
+
+7. Open the site, finish onboarding and select **Connect WhatsApp** to scan
+   the QR code.
+
+To stop, press Ctrl+C in the bridge and tunnel windows and run
+`docker compose stop`. Never use `docker compose down -v`: it deletes the
+WhatsApp link and the AI sign-in.
+
+## Testing
 
 ```powershell
 cd code/estate-desk
@@ -108,11 +193,26 @@ npx tsc --noEmit
 npx tsx --test tests/domain.test.ts
 npm run build
 node tests/api-smoke.mjs
+node tests/multi-tenant-smoke.mjs
 ```
 
-The smoke test needs the local development server, all three migrations and the
-test sync secret described in the application README.
+The smoke tests need the local development server and all local migrations.
+The 20 system test cases (sign-in, onboarding, WhatsApp, consent, safety
+policy, dashboards, meetings and workspace isolation), with their execution
+results and defect log, are in `docs/`. In the final run on 28 November 2026,
+20 of 20 passed.
 
-All included listings are historical sample data, not live offers. A human
-manager must verify price, ownership, availability, legal facts, consent and
-meeting details before acting.
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Buyer messages don't appear on the dashboard, only the agent's replies | Enable `channels.whatsapp.pluginHooks.messageReceived` (step 2.4) and restart the gateway. |
+| The agent doesn't reply to a newly added lead | The bridge and tunnel must be running when the lead is added, and `ESTATE_DESK_RUNTIME_URL` must be the current tunnel address. Ask the buyer to send a new message after the sync. |
+| "Local WhatsApp runtime URL is not trusted" or Connect WhatsApp fails | The bridge isn't reachable. Start `node server.mjs` and the tunnel, then update `ESTATE_DESK_RUNTIME_URL`. |
+| "WhatsApp is still closing the previous connection" | Usually clears in 10–30 seconds. If not, check the bridge is listening on port `18791`, then select **Connect WhatsApp** once and scan the new QR. |
+| Every reply is "I couldn't verify that property…" | The guard plugin must recognise both `GGN-` (sample) and `CSV-` (uploaded) listing IDs. Restart the gateway after updating `guard.ts`. |
+| OpenRouter billing error while OpenAI sign-in is active | Remove the agent's `model` field (`openclaw agents list --json`) so it inherits `agents.defaults.model.primary`. |
+| The site looks stuck after a redeploy | Hard-refresh with Ctrl+Shift+R so the browser loads the new version. |
+
+Never commit `.env`, `.dev.vars`, `openclaw/runtime/account-secrets.json` or any
+OpenClaw state folder: they contain secrets and the WhatsApp login.
