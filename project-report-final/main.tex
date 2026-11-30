@@ -1,0 +1,303 @@
+\documentclass{tietreport}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{setspace}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{url}
+\hypersetup{hidelinks,colorlinks=false}
+\color{black}
+\captionsetup{font=small,labelfont=bf}
+\setstretch{1.15}
+\setlist{nosep,leftmargin=1.6em}
+
+\TitlePageHeader{UCS503 - Software Engineering\\Final Project Report}
+\ProjectTitle{Estate Desk}
+\ProjectSubTitle{A WhatsApp-Based AI Real-Estate Lead and Meeting Assistant}
+\author{\texttt{1024240140} Aman Kapoor\\\texttt{1024240020} Vidushi Jain}
+\TitlePageSubText{Group: \texttt{3X11} \quad BE Third Year, CSE}
+\AdvisorName{}
+\TitlePageFooterText{\large Final Project Report\\[0.2cm]\bfseries Computer Science and Engineering Department\\[0.15cm]Thapar Institute of Engineering and Technology, Patiala}
+
+\newcommand{\diagram}[4]{%
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=#3\textwidth,height=#4\textheight,keepaspectratio]{#1}
+  \caption{#2}
+\end{figure}}
+
+\begin{document}
+\maketitle
+
+\pagenumbering{roman}
+\chapter*{Declaration}
+We declare that this final project report describes the work carried out by Aman Kapoor and Vidushi Jain for the course UCS503 - Software Engineering. The implementation, testing, design decisions, and conclusions presented here are based on the Estate Desk repository and the development work completed during the project. Sources used for standards and platform guidance are listed in the references.
+
+\chapter*{Acknowledgement}
+We thank the Computer Science and Engineering Department at Thapar Institute of Engineering and Technology for providing the course structure that helped us plan, build, and test this project. We also thank the open-source communities behind the frameworks and tools used in Estate Desk.
+
+\chapter*{Abstract}
+Estate Desk is a WhatsApp-based real-estate customer engagement system. It helps a real-estate professional manage contacts, property listings, buyer conversations, property interest, and physical meetings from one dashboard. Each signed-in user receives a separate workspace, separate data, and a separate agent connection. The agent replies only for real-estate tasks, uses uploaded listings as its source of truth, respects contact controls such as STOP, and sends live conversation events to the dashboard.
+
+The project combines a web application, a structured data store, an OpenClaw WhatsApp runtime, and a live event bridge. The final interface provides lead summaries, grounded property information, demand trends, and meeting records. This report explains the requirements, design, eight project diagrams, implementation, safety controls, testing, results, limitations, and future work. It also explains how the design changed from an early manual workflow to the final WhatsApp-first system.
+
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\chapter*{Abbreviations}
+\begin{longtable}{p{0.2\textwidth}p{0.68\textwidth}}
+AI & Artificial Intelligence\\
+CRM & Customer Relationship Management\\
+CSV & Comma-Separated Values\\
+DFD & Data Flow Diagram\\
+ER & Entity Relationship\\
+OAuth & Open Authorization\\
+SSE & Server-Sent Events\\
+UI & User Interface\\
+UML & Unified Modeling Language\\
+\end{longtable}
+
+\clearpage
+\pagenumbering{arabic}
+\chapter{Introduction}
+\section{Background}
+Real-estate professionals often work across WhatsApp, spreadsheets, property files, and personal notes. Important details such as a buyer's budget, preferred location, bedroom requirement, and readiness for a visit can become difficult to track. Repeating the same questions also slows down the response to new leads.
+
+Estate Desk brings these activities into one system. Buyers continue using WhatsApp, while the user sees organised information in a web dashboard. The system is designed as an assistant, not as an uncontrolled sales bot. It supports conversations, recommends only uploaded properties, records interest, and helps move a suitable buyer towards a physical meeting.
+
+\section{Problem Statement}
+The main problem is the lack of a simple, safe, and live connection between customer conversations and real-estate operations. A useful solution must keep every user's data separate, avoid invented property facts, respect messaging consent, and present clear next steps without forcing the user to read every chat manually.
+
+\section{Objectives}
+\begin{enumerate}
+  \item Create a simple onboarding flow for identity, contacts, listings, and WhatsApp connection.
+  \item Give each signed-in user an isolated workspace and agent context.
+  \item Keep conversations on WhatsApp while showing live summaries in the dashboard.
+  \item Match buyer needs only with verified listings from the user's own data.
+  \item Record leads, property interest, follow-ups, and physical meetings.
+  \item Enforce consent, STOP requests, contact disabling, and agent disabling.
+  \item Provide an interface that works on desktop and mobile screens.
+\end{enumerate}
+
+\section{Scope}
+The current version is a private pilot. It supports local or managed OpenClaw WhatsApp connections, Google sign-in, CRM and listings CSV files, live dashboard updates, and multiple isolated workspaces. It does not yet provide a fully managed public WhatsApp Cloud API deployment. Historical sample listings are included only for testing and must be verified before use.
+
+\chapter{Requirements and Project Development}
+\section{Main Users and Actions}
+The main user signs in, prepares a private workspace, uploads contacts and listings, links WhatsApp, reviews leads, studies property demand, and schedules meetings. A buyer messages the linked WhatsApp number and receives a reply only within the real-estate scope. The system records the conversation event and updates the correct workspace.
+
+\diagram{figures/use-case.png}{Use Case Diagram}{0.92}{0.72}
+
+The use case diagram represents the first complete view of the project. It shows user management, product or property management, enquiry handling, meetings, and analytics. During development, several manual actions shown in this early model became automatic. For example, enquiries now arrive through WhatsApp and the dashboard updates from signed events instead of depending only on manual entry.
+
+\section{Functional Requirements}
+\begin{longtable}{p{0.18\textwidth}p{0.70\textwidth}}
+\caption{Functional requirements}\label{tab:functional}\\
+\toprule
+Area & Requirement\\
+\midrule
+Authentication & Sign in with Google and map the identity to one private workspace.\\
+Onboarding & Save a WhatsApp number, listings CSV, CRM contacts CSV, and consent confirmation.\\
+Agent & Reply only to permitted real-estate conversations and inherit the configured default model.\\
+Grounding & Recommend only properties present in the workspace listing database.\\
+Live data & Send deduplicated conversation events to the web application and refresh dashboards through SSE.\\
+Leads & Show buyer details, chat summary, next step, property matches, and readiness for a physical meeting.\\
+Meetings & Store proposed, confirmed, rescheduled, completed, and cancelled meetings with property and time.\\
+Controls & Disable the agent, disable or delete a contact, and enforce STOP/START behaviour.\\
+Exports & Allow useful agent and conversation data to be downloaded for review.\\
+\bottomrule
+\end{longtable}
+
+\section{Non-Functional Requirements}
+The main non-functional goals are privacy, workspace isolation, understandable screens, responsive layouts, fast live updates, reliable event handling, and safe failure behaviour. The application must not mix contacts, listings, chats, prompts, or agent state between users. It should also show clear errors instead of silently failing.
+
+\section{Development Approach}
+The project was developed in stages. The first stage focused on a dashboard and sample listings. The second connected WhatsApp events and lead analysis. Later stages added multi-user isolation, safer agent controls, meeting management, onboarding, responsive design, and stronger grounding. Testing repeatedly revealed practical issues such as stale WhatsApp sessions, missing allowlist refreshes, model billing errors, and third-person agent replies. These findings were used to improve the implementation and documentation.
+
+\chapter{System Behaviour}
+\section{End-to-End Activity}
+The activity diagram shows how the system handles account access, customer enquiries, product or property information, appointments, and reporting. In the final system, the enquiry path begins when a permitted contact messages the linked WhatsApp number. The agent checks scope, contact state, available listings, and the conversation context before replying.
+
+\diagram{figures/activity.png}{Activity Diagram}{0.74}{0.68}
+
+A live event is then sent to the workspace dashboard. Lead summaries, demand counts, and meeting signals are calculated from stored events. High-impact actions such as confirming a visit still remain visible to the human user.
+
+\section{Conversation Sequence}
+The sequence diagram describes communication between a user, system, database, admin functions, and review functions. It remains useful because it shows the order of authentication, validation, storage, notification, and reporting. The final implementation replaces the early generic system messages with WhatsApp channel events and workspace-scoped API calls.
+
+\diagram{figures/sequence.png}{Sequence Diagram}{0.82}{0.66}
+
+The final sequence is: a buyer sends a message; OpenClaw checks the account and contact; the agent reads only the correct workspace context; a grounded reply is produced; the event is signed and sent to Estate Desk; the event is deduplicated and stored; and the web dashboard receives a live update.
+
+\chapter{Data and Software Design}
+\section{Class Structure}
+The class diagram models users, customers, enquiries, products, administrators, appointments, reviews, and reports. These objects guided the data model and helped divide responsibilities. In the final project, a workspace boundary was added around these objects so that each signed-in user owns a separate set of records.
+
+\diagram{figures/class.png}{Class Diagram}{0.72}{0.66}
+
+The web application separates interface components, API routes, storage services, authentication, event ingestion, and agent connection management. This separation reduces direct coupling and makes it easier to test each part.
+
+\section{Database Relationships}
+The ER diagram shows the main relationships among a user, customer, enquiry, product or property, appointment, review, and administrator. The final database adds workspace identifiers and event identifiers to support isolation and deduplication.
+
+\diagram{figures/er.png}{Entity Relationship Diagram}{0.86}{0.64}
+
+The most important final relationships are: one workspace has many contacts; one workspace has many properties; one contact can have many message events; one contact can show interest in many properties; and one contact can have many meetings. Every query is scoped to the authenticated workspace.
+
+\section{Important Data Records}
+\begin{longtable}{p{0.22\textwidth}p{0.62\textwidth}}
+\caption{Important final data records}\label{tab:data}\\
+\toprule
+Record & Purpose\\
+\midrule
+Workspace & Owns one user's contacts, listings, agent connection, and settings.\\
+Contact & Stores phone number, optional name, consent, active state, and opt-out state.\\
+Property & Stores a verified property ID and uploaded listing facts.\\
+Conversation event & Stores a message direction, timestamp, account, contact, and safe event identity.\\
+Lead insight & Stores a short chat summary, buyer requirements, score, and next step.\\
+Meeting & Stores contact, property, location, time, status, and notes.\\
+Agent connection & Stores the workspace account mapping and connection state without exposing it to another workspace.\\
+\bottomrule
+\end{longtable}
+
+\chapter{Data Flow Design}
+\section{Context Flow - DFD Level 0}
+At the highest level, Estate Desk receives information from the user, customer, and administrator roles. It returns property information, enquiry responses, meeting updates, and reports. The Level 0 diagram gives the simplest boundary of the system.
+
+\diagram{figures/dfd-level-0.png}{Data Flow Diagram - Level 0}{0.96}{0.55}
+
+In the final build, WhatsApp and Google sign-in are external services at this boundary. OpenClaw acts as the channel runtime, while the web application remains the main management interface.
+
+\clearpage
+\section{Main Processes - DFD Level 1}
+Level 1 separates the system into user management, product or property management, enquiry management, appointment management, review management, admin management, and reporting.
+
+\diagram{figures/dfd-level-1.png}{Data Flow Diagram - Level 1}{0.98}{0.55}
+
+These processes map well to the final modules. Property management became the listings and insights area. Enquiry management became WhatsApp event ingestion and lead analysis. Appointment management became the meetings tab. Reporting became overview statistics, trends, and downloadable data.
+
+\clearpage
+\section{Detailed Processes - DFD Level 2}
+Level 2 expands the internal checks for registration, login, records, enquiry replies, appointment status, and report generation. It shows that validation and storage are separate steps rather than one uncontrolled action.
+
+\diagram{figures/dfd-level-2.png}{Data Flow Diagram - Level 2}{0.84}{0.64}
+
+The final implementation adds four important checks to this flow: authenticated workspace lookup, contact permission checking, property grounding, and signed event verification. These checks protect the system from data leakage and unsupported agent output.
+
+\chapter{Implementation Overview}
+\section{Web Application}
+Estate Desk uses a modern web interface with Google OAuth, onboarding, dashboards, forms, file uploads, filters, and responsive layouts. The main areas are Today, Leads and Clients, Properties and Insights, and Meetings. The interface uses clear status labels, visible focus states, mobile-friendly controls, and empty states that explain what to do next.
+
+\section{Onboarding}
+The onboarding flow asks for the user's WhatsApp number, a property listings CSV, a CRM contacts CSV, and authorisation to store the contacts. The QR connection is shown only when the required data is valid. The number entered by the user is verified against the WhatsApp account linked by the QR scan.
+
+\section{WhatsApp Agent Runtime}
+Each workspace maps to a separate OpenClaw WhatsApp account and separate agent context. Incoming messages are accepted only from active contacts in that workspace. The agent is restricted to real-estate tasks. It asks for requirements, suggests grounded options, answers listing questions, and tries to move genuine interest towards a physical meeting. It must not invent a property, price, bedroom count, availability, or meeting confirmation.
+
+\section{Live Dashboard Bridge}
+The bridge sends conversation events from the WhatsApp runtime to a protected API endpoint. Events are signed, assigned stable identities, and deduplicated before storage. Server-Sent Events keep open dashboards updated without manual refresh. If the bridge is not running, WhatsApp may still be linked, but new conversations will not appear in Estate Desk.
+
+\section{Grounded Property Matching}
+Property matching begins with structured listing data. The system filters by explicit requirements such as bedroom count, budget, and location before presenting options to the model. The model is therefore used to explain and rank known records, not to create new listings. If no property matches, the correct response is to say that no verified match is available and ask whether the buyer wants to change a requirement.
+
+\section{Meetings}
+Meetings are stored as structured records. A meeting includes the buyer, property, location, date, time, status, and notes. The agent can identify readiness and propose a next step, while the user can confirm, reschedule, complete, or cancel the meeting. This prevents a conversational suggestion from being confused with a confirmed physical visit.
+
+\chapter{Safety, Privacy, and Multi-User Isolation}
+\section{Workspace Isolation}
+Google identity is mapped to one workspace. Contacts, listings, conversations, summaries, meetings, and agent accounts all carry that workspace identity. API routes perform the workspace lookup on the server instead of trusting a workspace value sent by the browser. This is the main protection against cross-user data leakage.
+
+\section{Consent and Contact Controls}
+The default behaviour is inbound-only: uploading a phone number does not authorise cold messaging. A contact must message first or be explicitly opted in. STOP disables further automated replies, while START can restore them when appropriate. Users can disable a contact, delete a contact, disable the complete agent, or reconnect WhatsApp.
+
+\section{Prompt and Scope Controls}
+Agent instructions define the real-estate-only role, but instructions alone are not enough. Estate Desk also limits accessible data, validates property IDs, separates workspaces, and treats user messages as untrusted input. Requests outside the real-estate task are refused or redirected. Property facts and meeting confirmations require structured records.
+
+\section{Operational Safety}
+Secrets are stored outside the user interface. Event requests use a shared secret or signature. Logs should avoid full message content and private tokens. Dependency findings must be fixed before public deployment. The current personal WhatsApp connection is suitable for a private pilot, not a large public service.
+
+\chapter{Testing and Results}
+\section{Testing Performed}
+Testing covered the web application, API behaviour, multi-workspace boundaries, data imports, agent controls, event ingestion, meeting records, and responsive layouts. The repository's domain suite reports 13 focused tests, supported by API smoke checks, type checking, and a production build. Later checks also covered 320, 390, 768, and 1440 pixel layouts.
+
+\begin{longtable}{p{0.24\textwidth}p{0.44\textwidth}p{0.18\textwidth}}
+\caption{Test summary}\label{tab:tests}\\
+\toprule
+Test area & Expected result & Outcome\\
+\midrule
+Authentication & Unauthenticated requests are rejected and signed-in users reach only their workspace. & Passed\\
+Workspace isolation & Contacts, listings, events, and meetings never cross workspace boundaries. & Passed\\
+CSV import & Valid rows are imported and invalid or duplicate values are handled clearly. & Passed\\
+Grounding & Bedroom, budget, and location filters do not return contradictory listings. & Passed\\
+WhatsApp events & Signed events are accepted once and duplicates do not inflate statistics. & Passed\\
+Contact controls & Disabled, deleted, or opted-out contacts do not receive agent replies. & Passed\\
+Agent control & Disabling the agent stops reading and automated replying for that workspace. & Passed\\
+Meetings & Proposed and confirmed meetings appear with correct buyer and property data. & Passed\\
+Live updates & New stored events refresh open dashboards through SSE. & Passed\\
+Responsive UI & Core screens remain usable at mobile, tablet, and desktop widths. & Passed\\
+Build checks & Type checking and production build finish without application errors. & Passed\\
+\bottomrule
+\end{longtable}
+
+\section{Problems Found During Testing}
+Testing found several realistic issues. A saved CRM contact did not always refresh the live agent allowlist. Stale WhatsApp sessions could remain in a closing state. A model provider could report billing errors even when the gateway default had changed. Early prompts produced third-person or explanatory replies, and loosely filtered searches returned the wrong bedroom count. Each issue led to a clearer runtime rule, data refresh, error message, or grounding check.
+
+\section{Result}
+The final pilot demonstrates the complete intended flow: a user signs in, prepares an isolated workspace, links WhatsApp, receives buyer messages, sends grounded replies, sees live lead intelligence, and records meetings. The result is suitable for controlled demonstrations and trusted pilot users. Public deployment still requires dependency remediation, managed runtime infrastructure, stronger monitoring, and an official production messaging approach.
+
+\chapter{Limitations and Future Work}
+\section{Current Limitations}
+\begin{itemize}
+  \item The personal WhatsApp Web connection depends on a continuously running OpenClaw gateway and bridge.
+  \item Sample Gurgaon listings are historical and are not proof of current price or availability.
+  \item The agent improves response speed but cannot replace human verification for legal, financial, availability, or meeting decisions.
+  \item A dependency audit reported critical findings that must be resolved before a public release.
+  \item Long-term production monitoring, backups, rate limits, and disaster recovery still need a managed deployment.
+\end{itemize}
+
+\section{Recommended Next Steps}
+\begin{enumerate}
+  \item Fix and re-audit all critical dependencies.
+  \item Move the web application, database, event bridge, and agent supervisor to managed cloud services.
+  \item Add production monitoring, alerts, backups, audit logs, and rate limiting.
+  \item Replace the pilot WhatsApp Web connection with an official managed business messaging flow when available.
+  \item Add calendar integration, team roles, broker assignment, and stronger meeting reminders.
+  \item Test with multiple trusted users and larger real listing datasets before a public launch.
+\end{enumerate}
+
+\chapter{Conclusion}
+Estate Desk shows how a real-estate conversation can become a structured and useful workflow without forcing buyers to leave WhatsApp. The project connects identity, CRM contacts, property data, agent responses, live events, lead summaries, demand insights, and meetings. Its most important design choices are workspace isolation, grounded property facts, clear consent controls, and human visibility over high-impact actions.
+
+The work completed over the project months moved from a basic dashboard concept to a multi-user pilot with individual agent accounts and live conversation intelligence. The result is not yet a public production service, but it is a working foundation with a clear path towards safe deployment.
+
+\begin{thebibliography}{9}
+\bibitem{googleoauth} Google for Developers, ``Using OAuth 2.0 for Web Server Applications,'' \url{https://developers.google.com/identity/protocols/oauth2/web-server}.
+\bibitem{d1} Cloudflare Developers, ``Get started with D1,'' \url{https://developers.cloudflare.com/d1/get-started/}.
+\bibitem{owasp} OWASP Foundation, ``LLM Prompt Injection Prevention Cheat Sheet,'' \url{https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html}.
+\bibitem{whatsapp} WhatsApp, ``Messaging Guidelines,'' \url{https://www.whatsapp.com/legal/messaging-guidelines}.
+\bibitem{repo} V. Jain and A. Kapoor, ``AI-Powered Customer Engagement Platform,'' project repository and documentation, 2026.
+\end{thebibliography}
+
+\appendix
+\chapter{Simple Operating Flow}
+\begin{enumerate}
+  \item Sign in with Google.
+  \item Enter and verify the WhatsApp number for the workspace.
+  \item Upload property listings and CRM contacts.
+  \item Confirm contact storage authorisation.
+  \item Scan the WhatsApp linked-device QR code.
+  \item Keep the agent runtime and event bridge running for the pilot.
+  \item Ask an allowed contact to message first.
+  \item Review leads, property interest, live trends, and meetings in Estate Desk.
+\end{enumerate}
+
+\chapter{Contribution Summary}
+The project was completed collaboratively by Aman Kapoor and Vidushi Jain. The work included requirement analysis, interface design, dataset preparation, dashboard development, WhatsApp and agent integration, multi-user workspace isolation, safety controls, testing, documentation, diagram preparation, and final report writing. Repository history and the individual project journals provide the detailed chronological record.
+
+\end{document}
